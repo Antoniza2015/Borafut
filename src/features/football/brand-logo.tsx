@@ -1,9 +1,7 @@
-import logoAsset from "@/assets/borafut-fc-logo.png.asset.json";
-
 export function BrandLogo({ className = "", decorative = false }: { className?: string; decorative?: boolean }) {
   return (
     <img
-      src={logoAsset.url}
+      src="/favicon.png"
       alt={decorative ? "" : "Escudo do clube"}
       width={870}
       height={1314}

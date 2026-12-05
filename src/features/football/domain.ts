@@ -22,6 +22,9 @@ const matchSchema = z.object({
   keeper_limit: z.number(),
   general_open: z.boolean(),
   status: z.enum(["open", "closed"]),
+  public_avulsos: z.boolean().default(false),
+  avulso_fee: z.coerce.number().default(0),
+  city: z.string().default("Santos"),
 });
 const presenceSchema = z.object({
   match_id: z.string(),

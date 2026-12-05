@@ -27,8 +27,8 @@ const tabs = [
 export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const { user, me, demo, loading } = useFootball();
-  const open = ["/auth", "/convite", "/reset-password"].includes(location.pathname);
-  const gated = !open && demo && location.pathname !== "/desafios";
+const open = ["/auth", "/convite", "/reset-password"].includes(location.pathname);
+  const gated = !open && (!user || demo);
   const client = useQueryClient();
   const navigate = useNavigate();
   async function signOut() {

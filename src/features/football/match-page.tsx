@@ -16,7 +16,10 @@ import {
   LockKeyhole,
   ChevronRight,
   Shuffle,
+  UserPlus,
+  Globe,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,11 +27,14 @@ import pitchAsset from "@/assets/society-pitch.png.asset.json";
 import { BrandLogo } from "./brand-logo";
 import { useFootball } from "./context";
 import { GroupBar, Avatar, PlayerInfo, Stars, Field, Empty } from "./shared";
-import { generalOpen, matchDate, matchTime, type Match } from "./domain";
+import { generalOpen, matchDate, matchTime, positions, type Match } from "./domain";
+import { OpenMatchesView } from "./open-matches-view";
+
 function localInput(iso: string) {
   const d = new Date(iso);
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
+
 export function MatchPage() {
   const app = useFootball();
   const { w, match, me, admin, busy } = app;
@@ -37,6 +43,9 @@ export function MatchPage() {
   const [showSearch, setShowSearch] = useState(false);
   const [edit, setEdit] = useState<Match | "new" | null>(null);
   const [close, setClose] = useState(false);
+  const [guestModal, setGuestModal] = useState(false);
+  const [openVitrine, setOpenVitrine] = useState(false);
+
   const list = match ? w.attendance.filter((a) => a.match_id === match.id) : [];
   const confirmed = list.filter((a) => a.status === "confirmed");
   const waiting = list.filter((a) => a.status === "waiting");
@@ -56,6 +65,7 @@ export function MatchPage() {
   ).length;
   const keepers = confirmed.length - line;
   const open = match ? generalOpen(match) : false;
+
   return (
     <>
       <GroupBar />
@@ -64,12 +74,20 @@ export function MatchPage() {
           <h1 className="page-title">Bora pra próxima?</h1>
           <p className="page-description">O BoraFut começa antes de entrar em campo.</p>
         </div>
-        {admin && (
-          <Button variant="outline" size="sm" onClick={() => setEdit("new")}>
-            <Plus />
-            Nova partida
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {!app.demo && (
+            <Button variant="outline" size="sm" onClick={() => setOpenVitrine(true)}>
+              <Globe />
+              Peladas abertas
+            </Button>
+          )}
+          {admin && (
+            <Button variant="outline" size="sm" onClick={() => setEdit("new")}>
+              <Plus />
+              Nova partida
+            </Button>
+          )}
+        </div>
       </div>
       {!match ? (
         <Empty
@@ -96,7 +114,11 @@ export function MatchPage() {
                 <div>
                   <span className="cover-tag">
                     <span className="status-dot" />
-                    {match.status === "closed" ? "Partida encerrada" : "Próxima partida"}
+                    {match.status === "closed"
+                      ? "Partida encerrada"
+                      : match.public_avulsos
+                        ? "Aberta para avulsos"
+                        : "Próxima partida"}
                   </span>
                   <h2>
                     Pelada de{" "}
@@ -133,15 +155,27 @@ export function MatchPage() {
                 <Users />
                 Lista de jogadores <span className="section-count">{w.members.length}</span>
               </h2>
-              <Button
-                variant="ghost"
-                size="icon"
-                title="Buscar jogador"
-                aria-label="Buscar jogador"
-                onClick={() => setShowSearch(!showSearch)}
-              >
-                <Search />
-              </Button>
+              <div className="flex items-center gap-1">
+                {admin && match.status === "open" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setGuestModal(true)}
+                  >
+                    <UserPlus />
+                    Convidado
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  title="Buscar jogador"
+                  aria-label="Buscar jogador"
+                  onClick={() => setShowSearch(!showSearch)}
+                >
+                  <Search />
+                </Button>
+              </div>
             </div>
             {showSearch && (
               <Field label="Buscar jogador">
@@ -345,9 +379,13 @@ export function MatchPage() {
                 <div className="admin-actions">
                   {match.status === "open" && (
                     <>
+                      <Button variant="ghost" size="sm" onClick={() => setGuestModal(true)}>
+                        <UserPlus />
+                        Adicionar convidado de fora <ArrowUpRight className="ml-auto" />
+                      </Button>
                       <Button variant="ghost" size="sm" onClick={() => setEdit(match)}>
                         <Settings2 />
-                        Editar partida <ArrowUpRight className="ml-auto" />
+                        Editar partida e vagas avulsas <ArrowUpRight className="ml-auto" />
                       </Button>
                       {!open && (
                         <Button
@@ -386,6 +424,25 @@ export function MatchPage() {
           </aside>
         </div>
       )}
+
+      {match && (
+        <AddGuestDialog
+          open={guestModal}
+          matchId={match.id}
+          onClose={() => setGuestModal(false)}
+        />
+      )}
+
+      <Dialog open={openVitrine} onOpenChange={setOpenVitrine}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogTitle>Peladas abertas para avulsos</DialogTitle>
+          <DialogDescription>
+            Entre em peladas da sua cidade que estão precisando fechar time.
+          </DialogDescription>
+          <OpenMatchesView />
+        </DialogContent>
+      </Dialog>
+
       <MatchEditor
         key={edit === null ? "none" : edit === "new" ? "new" : edit.id}
         edit={edit}
@@ -416,9 +473,117 @@ export function MatchPage() {
     </>
   );
 }
+
+function AddGuestDialog({
+  open,
+  matchId,
+  onClose,
+}: {
+  open: boolean;
+  matchId: string;
+  onClose: () => void;
+}) {
+  const app = useFootball();
+  const [nickname, setNickname] = useState("");
+  const [position, setPosition] = useState<string>("Meio-Campo");
+  const [level, setLevel] = useState(3);
+
+  async function handleAdd(e: FormEvent) {
+    e.preventDefault();
+    const ok = await app.run(async () => {
+      if (app.demo) {
+        const id = crypto.randomUUID();
+        app.updateDemo((w) => ({
+          ...w,
+          members: [
+            ...w.members,
+            {
+              id,
+              group_id: w.group.id,
+              user_id: null,
+              nickname: `${nickname.trim()} (Conv.)`,
+              playing_position: position as (typeof positions)[number],
+              player_type: "Avulso",
+              initial_level: level,
+            },
+          ],
+          attendance: [
+            ...w.attendance,
+            {
+              match_id: matchId,
+              member_id: id,
+              joined_at: new Date().toISOString(),
+              entry_type: "Avulso",
+              status: "confirmed",
+            },
+          ],
+        }));
+      } else {
+        const { error } = await supabase.rpc("add_guest_to_match" as never, {
+          p_game: matchId,
+          p_nickname: nickname.trim(),
+          p_position: position,
+          p_level: level,
+        } as never);
+        if (error) throw new Error(error.message);
+      }
+      toast.success(`${nickname.trim()} adicionado à partida!`);
+    });
+    if (ok) {
+      setNickname("");
+      onClose();
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent>
+        <DialogTitle>Adicionar convidado de fora</DialogTitle>
+        <DialogDescription>
+          Coloque alguém sem cadastro direto na lista da partida e no sorteio dos times.
+        </DialogDescription>
+        <form className="modal-body" onSubmit={handleAdd}>
+          <Field label="Nome / Apelido do convidado">
+            <input
+              required
+              minLength={2}
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
+              placeholder="Ex.: João (Amigo do Carlos)"
+            />
+          </Field>
+          <div className="form-grid">
+            <Field label="Posição">
+              <select value={position} onChange={(e) => setPosition(e.target.value)}>
+                {positions.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Nível (para equilibrar o sorteio)">
+              <select value={level} onChange={(e) => setLevel(Number(e.target.value))}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {"★".repeat(n)} · {n}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <Button type="submit" disabled={app.busy}>
+            <UserPlus />
+            Confirmar convidado na lista
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function StarIcon() {
   return <Check />;
 }
+
 function Capacity({
   label,
   value,
@@ -447,6 +612,7 @@ function Capacity({
     </div>
   );
 }
+
 function MatchEditor({ edit, onClose }: { edit: Match | "new" | null; onClose: () => void }) {
   const app = useFootball();
   const existing = edit && edit !== "new" ? edit : null;
@@ -460,6 +626,10 @@ function MatchEditor({ edit, onClose }: { edit: Match | "new" | null; onClose: (
   const [phone, setPhone] = useState(existing?.venue_phone ?? "");
   const [line, setLine] = useState(existing?.line_limit ?? 14);
   const [keepers, setKeepers] = useState(existing?.keeper_limit ?? 2);
+  const [publicAvulsos, setPublicAvulsos] = useState(existing?.public_avulsos ?? false);
+  const [avulsoFee, setAvulsoFee] = useState(existing?.avulso_fee ?? 25);
+  const [city, setCity] = useState(existing?.city ?? "Santos");
+
   async function save(e: FormEvent) {
     e.preventDefault();
     const success = await app.run(async () => {
@@ -476,8 +646,11 @@ function MatchEditor({ edit, onClose }: { edit: Match | "new" | null; onClose: (
           venue_phone: phone,
           line_limit: line,
           keeper_limit: keepers,
-          general_open: existing?.general_open ?? false,
+          general_open: existing?.general_open ?? publicAvulsos,
           status: "open",
+          public_avulsos: publicAvulsos,
+          avulso_fee: avulsoFee,
+          city,
         };
         app.updateDemo((w) => ({
           ...w,
@@ -498,10 +671,22 @@ function MatchEditor({ edit, onClose }: { edit: Match | "new" | null; onClose: (
           ? await supabase.rpc("save_match", { ...args, p_match: existing.id })
           : await supabase.rpc("create_match", args);
         if (result.error) throw new Error(result.error.message);
+
+        const matchId = existing?.id ?? (result.data as unknown as string);
+        if (matchId) {
+          const pubRes = await supabase.rpc("set_match_public_avulsos" as never, {
+            p_game: matchId,
+            p_public: publicAvulsos,
+            p_fee: Number(avulsoFee) || 0,
+            p_city: city.trim() || "Santos",
+          } as never);
+          if (pubRes.error) throw new Error(pubRes.error.message);
+        }
       }
     });
     if (success) onClose();
   }
+
   return (
     <Dialog
       open={edit !== null}
@@ -532,15 +717,20 @@ function MatchEditor({ edit, onClose }: { edit: Match | "new" | null; onClose: (
           <Field label="Nome da quadra">
             <input required value={venue} onChange={(e) => setVenue(e.target.value)} />
           </Field>
-          <Field label="Endereço">
-            <input required value={address} onChange={(e) => setAddress(e.target.value)} />
-          </Field>
+          <div className="form-grid">
+            <Field label="Endereço">
+              <input required value={address} onChange={(e) => setAddress(e.target.value)} />
+            </Field>
+            <Field label="Cidade">
+              <input required value={city} onChange={(e) => setCity(e.target.value)} />
+            </Field>
+          </div>
           <Field label="WhatsApp da quadra (com país e DDD)">
             <input
               type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="5585999991234"
+              placeholder="5513999991234"
             />
           </Field>
           <div className="form-grid">
@@ -565,6 +755,29 @@ function MatchEditor({ edit, onClose }: { edit: Match | "new" | null; onClose: (
               />
             </Field>
           </div>
+
+          <div className="border-border space-y-3 rounded-lg border p-3">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold">
+              <input
+                type="checkbox"
+                checked={publicAvulsos}
+                onChange={(e) => setPublicAvulsos(e.target.checked)}
+              />
+              Abrir vagas na vitrine pública para jogadores avulsos
+            </label>
+            {publicAvulsos && (
+              <Field label="Valor da diária para avulso (R$)">
+                <input
+                  type="number"
+                  min={0}
+                  step="0.50"
+                  value={avulsoFee}
+                  onChange={(e) => setAvulsoFee(Number(e.target.value))}
+                />
+              </Field>
+            )}
+          </div>
+
           <Button type="submit" disabled={app.busy}>
             <Check />
             Salvar partida

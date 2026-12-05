@@ -1,18 +1,26 @@
 import { useState } from "react";
-import { Star, Trophy, Flag, Save, LockKeyhole, Share2 } from "lucide-react";
+import { Trophy, Fish, Flag, Save, LockKeyhole, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useFootball } from "./context";
-import { average, type Member } from "./domain";
+import { average, initials, matchDate, type Member } from "./domain";
 import { GroupBar, Avatar, PlayerInfo, Score, Empty, Field } from "./shared";
-import { ShareCard } from "./share-card";
-import { matchDate } from "./domain";
+import { ShareCard, type FifaCardData } from "./share-card";
+
+const positionShortMap: Record<Member["playing_position"], string> = {
+  Goleiro: "GOL",
+  Defensor: "ZAG",
+  "Meio-Campo": "MEI",
+  Atacante: "ATA",
+};
+
 export function RatingsPage() {
   const app = useFootball();
   const { w, match, me } = app;
   const [tab, setTab] = useState("ratings");
   const [editing, setEditing] = useState<Member | null>(null);
-  const [sharing, setSharing] = useState(false);
+  const [cardMode, setCardMode] = useState<"mvp" | "bagre" | null>(null);
+
   const confirmed = w.members.filter((p) =>
     w.attendance.some(
       (a) => a.match_id === match?.id && a.member_id === p.id && a.status === "confirmed",
@@ -21,9 +29,41 @@ export function RatingsPage() {
   const participated = confirmed.some((p) => p.id === me?.id);
   const ranked = confirmed
     .map((p) => ({ p, mean: average(w, p.id, match?.id) }))
-    .filter((x) => x.mean !== null)
-    .sort((a, b) => (b.mean ?? 0) - (a.mean ?? 0));
+    .filter((x): x is { p: Member; mean: number } => x.mean !== null)
+    .sort((a, b) => b.mean - a.mean);
+
   const mvp = ranked[0];
+  const bagre = ranked.length > 1 ? ranked[ranked.length - 1] : undefined;
+
+  function buildFifaData(entry: { p: Member; mean: number }, variant: "mvp" | "bagre"): FifaCardData {
+    const st = w.stats.find((s) => s.member_id === entry.p.id && s.match_id === match?.id);
+    const goals = st?.goals ?? 0;
+    const assists = st?.assists ?? 0;
+    const ovr = Math.min(99, Math.max(45, Math.round(entry.mean * 10)));
+    const base = variant === "mvp" ? Math.max(78, ovr - 4) : Math.min(62, ovr);
+
+    return {
+      variant,
+      rating: ovr,
+      positionShort: positionShortMap[entry.p.playing_position],
+      nickname: entry.p.nickname,
+      groupName: w.group.name,
+      matchDate: match ? matchDate(match) : "",
+      initials: initials(entry.p.nickname),
+      stats: {
+        nota: entry.mean.toFixed(1),
+        gols: goals,
+        assist: assists,
+        ritmo: Math.min(99, base + (entry.p.playing_position === "Atacante" ? 4 : 1)),
+        chute: Math.min(99, base + goals * 3),
+        passe: Math.min(99, base + assists * 3),
+      },
+    };
+  }
+
+  const activeEntry = cardMode === "mvp" ? mvp : cardMode === "bagre" ? bagre : undefined;
+  const activeFifa = activeEntry && cardMode ? buildFifaData(activeEntry, cardMode) : undefined;
+
   return (
     <>
       <GroupBar />
@@ -48,17 +88,50 @@ export function RatingsPage() {
         </Empty>
       ) : (
         <>
-          {mvp && (
-            <div className="mvp-band">
-              <Trophy />
-              <div className="flex-1">
-                <span className="eyebrow">Craque da partida</span>
-                <h3>{mvp.p.nickname}</h3>
-              </div>
-              <Score value={mvp.mean} />
-              <Button variant="outline" size="icon" onClick={() => setSharing(true)} title="Compartilhar craque da partida" aria-label="Compartilhar craque da partida"><Share2 /></Button>
+          {(mvp || bagre) && (
+            <div className="grid gap-3 my-5 sm:grid-cols-2">
+              {mvp && (
+                <div className="mvp-band !my-0 rounded-lg border border-primary/40 bg-card px-4">
+                  <Trophy />
+                  <div className="flex-1 min-w-0">
+                    <span className="eyebrow">Craque da partida (MVP)</span>
+                    <h3 className="truncate">{mvp.p.nickname}</h3>
+                  </div>
+                  <Score value={mvp.mean} />
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setCardMode("mvp")}
+                    title="Gerar card FIFA do MVP"
+                    aria-label="Gerar card FIFA do MVP"
+                  >
+                    <Share2 />
+                  </Button>
+                </div>
+              )}
+
+              {bagre && (
+                <div className="mvp-band !my-0 rounded-lg border border-amber-800/60 bg-card px-4">
+                  <Fish className="!text-amber-600" />
+                  <div className="flex-1 min-w-0">
+                    <span className="eyebrow">Bagre da partida</span>
+                    <h3 className="truncate">{bagre.p.nickname}</h3>
+                  </div>
+                  <Score value={bagre.mean} />
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setCardMode("bagre")}
+                    title="Gerar card FIFA do Bagre"
+                    aria-label="Gerar card FIFA do Bagre"
+                  >
+                    <Share2 />
+                  </Button>
+                </div>
+              )}
             </div>
           )}
+
           <div className="segmented">
             <Button
               variant="ghost"
@@ -90,19 +163,33 @@ export function RatingsPage() {
           </div>
           {!w.ratings.some((r) => r.match_id === match.id) && (
             <p className="panel-note">
-              Ainda não há notas. O craque aparece após a primeira avaliação.
+              Ainda não há notas. O craque e o bagre aparecem após as avaliações.
             </p>
           )}
         </>
       )}
+
       <StatsEditor key={editing?.id ?? "none"} player={editing} onClose={() => setEditing(null)} />
-      <ShareCard open={sharing} onClose={() => setSharing(false)} title="Craque da Partida" subtitle="O destaque da pelada em uma imagem." filename="borafut-craque" text={`${mvp?.p.nickname ?? ""} · Craque da Partida · BoraFut FC`}>
-        {mvp && <div className="share-mvp"><Trophy /><h2>{mvp.p.nickname}</h2><strong>{mvp.mean?.toFixed(1)}</strong><p className="text-muted-foreground text-xs">Nota da partida</p></div>}
-        <p className="share-match-meta">{w.group.name}{match && <><br />{matchDate(match)} · {match.venue}</>}</p>
-      </ShareCard>
+
+      {activeFifa && (
+        <ShareCard
+          open={cardMode !== null}
+          onClose={() => setCardMode(null)}
+          title={cardMode === "mvp" ? "Carta MVP · Craque da Pelada" : "Carta Bagre · Bola Murcha"}
+          subtitle={
+            cardMode === "mvp"
+              ? "Compartilhe a carta ouro do craque no grupo!"
+              : "A resenha não perdoa: mande a carta bronze no grupo!"
+          }
+          filename={cardMode === "mvp" ? "borafut-mvp-card" : "borafut-bagre-card"}
+          text={`${activeEntry?.p.nickname ?? ""} · ${cardMode === "mvp" ? "MVP da Partida" : "Bagre da Partida"} · BoraFut FC`}
+          fifa={activeFifa}
+        />
+      )}
     </>
   );
 }
+
 function RatingRow({
   player,
   statistics,
@@ -177,6 +264,7 @@ function RatingRow({
     </div>
   );
 }
+
 function StatsEditor({ player, onClose }: { player: Member | null; onClose: () => void }) {
   const app = useFootball();
   const stats = app.w.stats.find((s) => s.member_id === player?.id && s.match_id === app.match?.id);

@@ -1334,3 +1334,233 @@ select {
   .football-share-card { padding: 16px; }
   .football-share-card .confrontation-score { font-size: 26px; }
 }
+/* ===== Cartas estilo FIFA (MVP Ouro & Bagre Bronze) ===== */
+.fut-card {
+  position: relative;
+  width: 310px;
+  min-height: 455px;
+  padding: 26px 22px 18px;
+  border-radius: 26px 26px 130px 130px / 26px 26px 76px 76px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65);
+  user-select: none;
+}
+
+.fut-card--mvp {
+  background:
+    radial-gradient(circle at 75% 20%, rgba(255, 245, 190, 0.55), transparent 48%),
+    linear-gradient(145deg, #f9e27d 0%, #d4a024 45%, #8c6210 100%);
+  border: 3px solid #fff0a6;
+  color: #241903;
+}
+
+.fut-card--bagre {
+  background:
+    radial-gradient(circle at 75% 20%, rgba(168, 128, 92, 0.35), transparent 50%),
+    linear-gradient(145deg, #6e523b 0%, #463324 52%, #291d14 100%);
+  border: 3px solid #9c795b;
+  color: #f4e6d8;
+}
+
+.fut-card__shine {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    -35deg,
+    rgba(255, 255, 255, 0.06) 0px,
+    rgba(255, 255, 255, 0.06) 8px,
+    transparent 8px,
+    transparent 18px
+  );
+  pointer-events: none;
+}
+
+.fut-card__top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fut-card__meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 78px;
+  padding-top: 4px;
+}
+
+.fut-card__ovr {
+  font-family: var(--font-display);
+  font-size: 52px;
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -1px;
+}
+
+.fut-card__pos {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+.fut-card__divider {
+  width: 34px;
+  height: 1.5px;
+  background: currentColor;
+  opacity: 0.35;
+  margin: 7px 0;
+}
+
+.fut-card__crest {
+  width: 36px;
+  height: 52px;
+  object-fit: contain;
+}
+
+.fut-card__badge-tag {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.fut-card__portrait {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 12px;
+}
+
+.fut-card__avatar {
+  width: 146px;
+  height: 146px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 56px;
+  font-weight: 800;
+  background: rgba(15, 23, 42, 0.22);
+  border: 3px solid currentColor;
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.25);
+}
+
+.fut-card__nameplate {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  border-top: 1.5px solid rgba(0, 0, 0, 0.22);
+  border-bottom: 1.5px solid rgba(0, 0, 0, 0.22);
+  padding: 7px 4px;
+  margin: 8px 0;
+}
+
+.fut-card--bagre .fut-card__nameplate {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.fut-card__nameplate h2 {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 1.05;
+  margin: 0;
+}
+
+.fut-card__nameplate span {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.8;
+  margin-top: 2px;
+}
+
+.fut-card__stats {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px 12px;
+  padding: 4px 14px;
+  font-family: var(--font-display);
+}
+
+.fut-card__stats > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+  font-size: 16px;
+}
+
+.fut-card__stats strong {
+  font-weight: 800;
+}
+
+.fut-card__stats span {
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.82;
+}
+
+.fut-card__footer {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  opacity: 0.75;
+  margin-top: 6px;
+}
+
+/* ===== Ajustes finos no Mobile ===== */
+@media (max-width: 760px) {
+  .header-inner {
+    padding: 0 14px;
+    gap: 10px;
+  }
+  .app-main {
+    padding: 18px 14px 104px;
+  }
+  .title-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .page-description {
+    max-width: 100%;
+  }
+  .bottom-nav {
+    padding: 6px 4px max(8px, env(safe-area-inset-bottom));
+    gap: 2px;
+  }
+  .bottom-nav .nav-link {
+    height: 50px;
+    padding: 4px 2px;
+    font-size: 9px;
+    gap: 3px;
+  }
+  .bottom-nav .nav-link svg {
+    width: 17px;
+    height: 17px;
+  }
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
